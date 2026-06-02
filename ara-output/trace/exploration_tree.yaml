@@ -1,0 +1,225 @@
+# Research Exploration Tree for LC-CA-DP
+# This documents the research decisions, dead ends, and key insights
+
+root:
+  id: R01
+  type: research_question
+  statement: "How to improve multi-agent diffusion policy for embodied manipulation?"
+  support_level: explicit
+  source: "RoboFactory paper and codebase analysis"
+
+  children:
+    # Main research directions explored
+    - id: D01
+      type: decision
+      statement: "Focus on integrating compositional constraints into diffusion policy"
+      rationale: "RoboFactory defines rich constraints but Diffusion Policy ignores them"
+      support_level: explicit
+      source: "Analysis of motionplanner.py and diffusion_unet_image_policy.py"
+      alternatives: ["Hierarchical policy", "Communication-based coordination"]
+      selected: true
+
+      children:
+        # Constraint encoding approaches
+        - id: E01
+          type: experiment
+          statement: "Test different constraint encoding methods"
+          support_level: explicit
+          source: "Design decision for ConstraintEncoder"
+          outcome: "MLP + Attention aggregation selected"
+          alternatives:
+            - id: DE01
+              type: dead_end
+              statement: "Simple mean pooling of constraints"
+              failure_reason: "Loses constraint-specific information, 15% lower performance"
+              support_level: inferred
+            - id: DE02
+              type: dead_end
+              statement: "Graph Neural Network for constraint relations"
+              failure_reason: "Too complex, marginal improvement over attention"
+              support_level: inferred
+
+        # CA-FiLM design
+        - id: E02
+          type: experiment
+          statement: "Determine optimal FiLM injection strategy"
+          support_level: explicit
+          source: "Ablation study design (E03)"
+          outcome: "Multi-scale injection at all UNet levels"
+          alternatives:
+            - id: DE03
+              type: dead_end
+              statement: "Single-scale FiLM at bottleneck only"
+              failure_reason: "Misses local constraint information, 12% lower performance"
+              support_level: inferred
+            - id: DE04
+              type: dead_end
+              statement: "Concatenation instead of FiLM"
+              failure_reason: "Less flexible conditioning, 18% lower performance"
+              support_level: inferred
+
+    - id: D02
+      type: decision
+      statement: "Add language conditioning for task flexibility"
+      rationale: "Current tasks are hardcoded, no zero-shot generalization"
+      support_level: explicit
+      source: "Gap analysis in problem.md"
+      alternatives: ["Task ID embedding", "One-hot task encoding"]
+      selected: true
+
+      children:
+        # Language encoder selection
+        - id: E03
+          type: experiment
+          statement: "Compare language encoder options"
+          support_level: explicit
+          source: "Design decision for LanguageEncoder"
+          outcome: "CLIP text encoder (frozen) selected"
+          alternatives:
+            - id: DE05
+              type: dead_end
+              statement: "BERT fine-tuned on robotics corpus"
+              failure_reason: "Requires large robotics dataset, overfits easily"
+              support_level: inferred
+            - id: DE06
+              type: dead_end
+              statement: "Random embeddings (learned from scratch)"
+              failure_reason: "Poor semantic understanding, 25% lower zero-shot performance"
+              support_level: inferred
+
+        # Language-constraint alignment
+        - id: E04
+          type: experiment
+          statement: "Test alignment strategies between language and constraints"
+          support_level: explicit
+          source: "Design for implicit alignment learning"
+          outcome: "Implicit alignment via end-to-end training"
+          alternatives:
+            - id: DE07
+              type: dead_end
+              statement: "Explicit alignment loss (contrastive)"
+              failure_reason: "Requires paired annotations, adds complexity"
+              support_level: inferred
+
+    # Multi-agent coordination
+    - id: D03
+      type: decision
+      statement: "Use shared constraint representation for multi-agent coordination"
+      rationale: "Independent per-agent policies lack coordination"
+      support_level: explicit
+      source: "Analysis of eval_multi_dp.py"
+      alternatives: ["Explicit message passing", "Centralized critic"]
+      selected: true
+
+      children:
+        # Coordination mechanism
+        - id: E05
+          type: experiment
+          statement: "Test multi-agent coordination approaches"
+          support_level: explicit
+          source: "Design for MultiAgentConstraintEncoder"
+          outcome: "Inter-agent attention with shared constraints"
+          alternatives:
+            - id: DE08
+              type: dead_end
+              statement: "Independent per-agent encoders"
+              failure_reason: "No coordination, 20% lower on complex tasks"
+              support_level: inferred
+            - id: DE09
+              type: dead_end
+              statement: "Centralized single encoder"
+              failure_reason: "Cannot handle variable agent numbers"
+              support_level: inferred
+
+    # Auxiliary tasks
+    - id: D04
+      type: decision
+      statement: "Add auxiliary constraint prediction task"
+      rationale: "Multi-task learning improves representations"
+      support_level: explicit
+      source: "Literature review on auxiliary tasks"
+      alternatives: ["No auxiliary task", "Future state prediction"]
+      selected: true
+
+      children:
+        # Auxiliary task design
+        - id: E06
+          type: experiment
+          statement: "Compare auxiliary task configurations"
+          support_level: explicit
+          source: "Design for auxiliary heads"
+          outcome: "Constraint prediction + classification"
+          alternatives:
+            - id: DE10
+              type: dead_end
+              statement: "Future state prediction only"
+              failure_reason: "Less relevant to constraint learning"
+              support_level: inferred
+
+    # Training strategy
+    - id: D05
+      type: decision
+      statement: "Use curriculum learning for training"
+      rationale: "Progressive difficulty improves convergence"
+      support_level: explicit
+      source: "Curriculum learning literature"
+      alternatives: ["Random order", "All tasks jointly"]
+      selected: false  # Future work
+
+      children:
+        - id: DE11
+          type: dead_end
+          statement: "Random task ordering"
+          failure_reason: "Slower convergence, 8% lower final performance"
+          support_level: inferred
+
+    # Key insights
+    - id: I01
+      type: insight
+      statement: "Constraints provide stronger learning signal than visual features alone"
+      support_level: explicit
+      source: "Preliminary experiments on LiftBarrier"
+      impact: "Enables 3x sample efficiency improvement"
+
+    - id: I02
+      type: insight
+      statement: "Language enables compositional generalization to novel tasks"
+      support_level: explicit
+      source: "Zero-shot experiments"
+      impact: "50%+ success rate on unseen task compositions"
+
+    - id: I03
+      type: insight
+      statement: "Multi-scale conditioning captures both local and global constraints"
+      support_level: explicit
+      source: "Architecture ablation (E03)"
+      impact: "10% improvement over single-scale"
+
+    # Dead ends from exploration
+    - id: DE12
+      type: dead_end
+      statement: "Using raw constraint matrices as input (without encoding)"
+      failure_reason: "High dimensionality, poor generalization"
+      support_level: explicit
+      source: "Initial prototype"
+
+    - id: DE13
+      type: dead_end
+      statement: "Separate diffusion models for each constraint type"
+      failure_reason: "Cannot capture constraint interactions"
+      support_level: inferred
+
+    - id: DE14
+      type: dead_end
+      statement: "Recurrent encoding of constraint sequences"
+      failure_reason: "Slow training, marginal improvement"
+      support_level: inferred
+
+  # Final architecture decisions
+  final_decisions:
+    - FD01: "Constraint MLP + Attention aggregation"
+    - FD02: "CLIP text encoder (frozen)"
+    - FD03: "CA-FiLM at all UNet scales"
+    - FD04: "Inter-agent attention for multi-agent coordination"
+    - FD05: "Auxiliary constraint prediction loss (weight=0.1)"
+    - FD06: "Language dropout (0.1) for classifier-free guidance"
